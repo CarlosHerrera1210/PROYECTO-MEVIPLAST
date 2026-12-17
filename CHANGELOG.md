@@ -4,7 +4,19 @@ Los cambios relevantes se registran aquí. La versión estable `v1.0.0` se etiqu
 
 ## Unreleased
 
-Sin cambios desde la versión 1.0.0.
+### Fixed
+
+- Recuperación de contraseña y recordatorio de usuario en Render (DEF-042, MEVI-127, EV-2026-11-27-01): el plan gratuito de Render bloquea los puertos SMTP (25, 465 y 587) desde septiembre de 2025 y el servicio no tenía el correo configurado (respondía 503). Con `BREVO_API_KEY` el correo sale por la API HTTPS de Brevo, con el remitente de `SMTP_FROM`; sin esa variable se sigue usando SMTP. Si Brevo rechaza el envío, el enlace se borra. En local el envío por Gmail funcionaba, pero las cuentas tenían correos de ejemplo de otros buzones: ahora usan direcciones del buzón del proyecto (cambiables en «Mi perfil»). CP-118 en `auth.brevo.test.js`.
+- Mensaje del 503 de la recuperación por correo (DEF-043, MEVI-132): decía «falta configurar SMTP», también en Render, donde el correo sale por Brevo. Ahora dice «falta configurar el correo (Brevo o SMTP)». CP-119 en `auth.correo-no-configurado.test.js`.
+
+### Security
+
+- Permisos de inventario terminado (DEF-044, MEVI-134, EV-2026-11-27-03): el supervisor podía registrar ingresos y salidas manuales de producto terminado y ver su historial llamando a la API, aunque el panel no le muestra la vista de Inventario (nunca lo hizo: todos los registros son del almacenista). Esas rutas (`POST /api/inventario`, `POST /api/inventario/{id}/salida` y `GET /api/inventario/movimientos` y `/{id}/movimientos`) ahora son solo del administrador y del almacenista; el supervisor sigue consultando las existencias y registrando el consumo de materia prima desde Seguimiento. CP-120 en `inventario.permisos.test.js` y matriz de permisos E2E.
+
+### Documentation
+
+- Auditoría de coherencia (MEVI-135, EV-2026-11-27-04): cifras medidas de nuevo (195 pruebas, cobertura 80,3 % / 92,4 %, carga con p95 de 51 a 56 ms, 0 vulnerabilidades), revisiones de Carlos al día (PR #12 a #127), versión vigente en el pie de todos los documentos, matriz de permisos completa, EV-029 en el Plan de Calidad y el estado de la v1.0.0 en lugar del commit 62ed8d3; versiones firmadas por el equipo.
+- Revisión completa contra el código (MEVI-133, EV-2026-11-27-02): los diagramas de casos de uso se rehicieron desde los permisos del servidor y las vistas del panel (actores, general por paquetes, uno por épica y uno por cada uno de los 23 casos, con su API, pantalla y trazabilidad), generados con `Documentacion_Proyecto_ADSO/02_Requisitos/diagramas/fuente/generar_cu.js`; los anteriores mostraban al supervisor con ventas. Diagramas de arquitectura con Brevo y todos los módulos; Swagger con el correo por Brevo o SMTP; flujos de CU-006 y CU-013 según CR-014 y CR-026; casos de prueba que faltaban en las fichas.
 
 ## 1.0.0 - 2026-11-26
 
