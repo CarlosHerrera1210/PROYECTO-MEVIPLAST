@@ -66,7 +66,7 @@ test("crear registra una bobina con sus especificaciones y el peso como existenc
     7,
     2,
     25.5,
-    "Peso inicial del rollo al registrar materia prima",
+    "Kilos recibidos al registrar la materia prima",
   ]);
 });
 
@@ -83,7 +83,7 @@ test("crear rechaza un material no permitido o un peso de rollo inválido", asyn
       { tipo: "PP", tamano_rollo: 70, unidad_medida: "centimetros", calibre: "1", color: "Negro", peso_rollo: 0 },
       2,
     ),
-    { statusCode: 400, message: "El peso del rollo debe ser un número mayor que cero" },
+    { statusCode: 400, message: "La cantidad de kilos recibidos debe ser un número mayor que cero" },
   );
 });
 

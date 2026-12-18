@@ -65,7 +65,7 @@ async function crear(datos, actorId) {
     error.statusCode = 400;
     throw error;
   }
-  const pesoRollo = decimal(peso_rollo, "El peso del rollo", LIMITES.KG_MAX);
+  const pesoRollo = decimal(peso_rollo, "La cantidad de kilos recibidos", LIMITES.KG_MAX);
 
   const connection = await pool.getConnection();
   let id;
@@ -98,7 +98,7 @@ async function crear(datos, actorId) {
     id = resultado.insertId;
     await connection.query(
       "INSERT INTO movimientos_materia_prima (materia_prima_id, usuario_id, tipo, cantidad, observaciones) VALUES (?, ?, 'ajuste_entrada', ?, ?)",
-      [id, actorId, pesoRollo, "Peso inicial del rollo al registrar materia prima"],
+      [id, actorId, pesoRollo, "Kilos recibidos al registrar la materia prima"],
     );
     await connection.commit();
     transactionStarted = false;
@@ -113,7 +113,7 @@ async function crear(datos, actorId) {
     usuarioId: actorId,
     accion: "CREAR_MATERIA_PRIMA",
     tabla: "materia_prima",
-    detalle: `Ingreso de '${nombreCompleto}', peso ${pesoRollo} kg`,
+    detalle: `Ingreso de '${nombreCompleto}', ${pesoRollo} kg recibidos`,
   });
 
   return obtenerPorId(id);

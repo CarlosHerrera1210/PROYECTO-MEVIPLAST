@@ -45,7 +45,11 @@ export function MaterialFields({ idPrefix }) {
           {productColors.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
       </Field>
-      <Field label="Peso del rollo (kg)">
+      {/* El campo se llama peso_rollo en la base, pero guarda los kilos que llegaron en el pedido:
+          quedan como existencia inicial de la bobina */}
+      <Field label="Kilos recibidos (kg)">
+        {/* La ayuda va antes de la casilla: el formulario alinea por abajo y así las casillas quedan parejas */}
+        <small className="form-hint">Total de kilos que llegaron en el pedido.</small>
         <input name="peso_rollo" type="number" />
       </Field>
     </>

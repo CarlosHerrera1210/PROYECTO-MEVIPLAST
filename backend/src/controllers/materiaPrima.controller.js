@@ -28,7 +28,7 @@ async function crear(req, res) {
     if (!tipo || tamano_rollo === undefined || tamano_rollo === "" || !unidad_medida || !calibre || !color || peso_rollo === undefined) {
       return res
         .status(400)
-        .json({ mensaje: "Material, tamaño del rollo, unidad de medida, calibre, color y peso del rollo son obligatorios" });
+        .json({ mensaje: "Material, tamaño del rollo, unidad de medida, calibre, color y kilos recibidos son obligatorios" });
     }
     const nuevo = await materiaPrimaService.crear(req.body, req.usuario.id);
     res.status(201).json(nuevo);
