@@ -501,6 +501,12 @@ th {
   font-size: 0.78rem;
   font-weight: 700;
 }
+/* Ayuda corta dentro de un campo (p. ej. «Kilos recibidos») */
+.data-form label .form-hint {
+  margin-top: -4px;
+  font-size: 0.74rem;
+  font-weight: 400;
+}
 .data-form input,
 .data-form select,
 .data-form textarea {

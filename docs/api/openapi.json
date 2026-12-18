@@ -978,7 +978,7 @@
         "tags": [
           "Materias primas"
         ],
-        "summary": "Registrar bobina (el peso del rollo es la existencia inicial)",
+        "summary": "Registrar bobina (los kilos recibidos son la existencia inicial)",
         "x-requisitos": "RF-014",
         "requestBody": {
           "required": true,
@@ -1037,7 +1037,7 @@
                     "exclusiveMinimum": 0,
                     "maximum": 100000,
                     "multipleOf": 0.01,
-                    "description": "Peso del rollo en kg: mayor que cero, hasta 100.000 y 2 decimales (DEF-022)"
+                    "description": "Kilos recibidos en el pedido («Kilos recibidos» en el panel); quedan como existencia inicial. Mayor que cero, hasta 100.000 y 2 decimales (DEF-022)"
                   }
                 },
                 "required": [

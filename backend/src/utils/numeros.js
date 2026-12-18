@@ -3,7 +3,7 @@
 // dinero admiten hasta 2 decimales.
 const LIMITES = {
   UNIDADES_MAX: 1000000, // meta de una orden o plantilla, avance, ingreso y salida de inventario
-  KG_MAX: 100000, // peso del rollo, movimientos y stock mínimo de una bobina
+  KG_MAX: 100000, // kilos recibidos al registrar la bobina, movimientos y stock mínimo de una bobina
   PAQUETES_MAX: 1000, // paquetes en una venta
   UNIDADES_POR_PAQUETE: [50, 100, 500], // presentaciones de venta (CR-018)
   VENTA_MAX: 100000000, // precio por paquete y total de una venta, en pesos
