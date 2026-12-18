@@ -19,6 +19,7 @@ router.get("/ventas/detalle/pdf", soloAdmin, controller.pdfVentas);
 router.get("/rendimiento", controller.rendimiento);
 router.get("/rendimiento/excel", controller.excelRendimiento);
 router.get("/rendimiento/pdf", controller.pdfRendimiento);
+router.get("/diario", controller.diario);
 router.get("/inventario", controller.inventario);
 router.get("/auditoria", verificarRol("admin"), controller.auditoria);
 

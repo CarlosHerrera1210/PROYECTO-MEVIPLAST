@@ -60,6 +60,19 @@ async function ventas(req, res) {
   }
 }
 
+// Tarjetas del Inicio por día (?fecha=AAAA-MM-DD; sin fecha, hoy). CR-021: las ventas solo para el administrador
+async function diario(req, res) {
+  try {
+    res.json(await reportesService.resumenDiario(req.query.fecha, { incluirVentas: req.usuario?.rol === "admin" }));
+  } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({ mensaje: error.message });
+    }
+    log.error("Error al atender la petición", { error });
+    res.status(500).json({ mensaje: "Error al generar el resumen del día" });
+  }
+}
+
 async function inventario(req, res) {
   try {
     res.json(await reportesService.resumenInventario());
@@ -136,5 +149,6 @@ module.exports = {
   excelRendimiento: exportarExcel("rendimiento"),
   ventas,
   inventario,
+  diario,
   auditoria,
 };

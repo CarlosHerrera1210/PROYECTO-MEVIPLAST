@@ -19,7 +19,7 @@ npm run test:e2e --prefix backend
 
 - Health check con base real.
 - CP-028: orden del administrador (rechazada sin medida, calibre y color; queda sin supervisor fijo, CR-014) → asignación del supervisor, que toma la orden → avance del operario (rechazo por exceso y finalización) → inventario (la variante de la orden se crea si no existe, con la medida normalizada «40 x 60 cm») y movimiento → venta del vendedor → comprobante (CP-056) → reportes semanales y descarga en Excel (CP-059).
-- CP-029: acceso directo a 17 operaciones (incluidos `POST /ventas`, que el supervisor ya no puede usar, DEF-007, y `GET /ventas` y `GET /reportes/ventas`, que tampoco consulta, CR-021) con el token de cada uno de los cinco roles y sin token (401/403 según la matriz de permisos).
+- CP-029: acceso directo a 18 operaciones (incluidos `POST /ventas`, que el supervisor ya no puede usar, DEF-007; `GET /ventas` y `GET /reportes/ventas`, que tampoco consulta, CR-021; y `POST /inventario` y `GET /inventario/movimientos`, que son del administrador y del almacenista, DEF-044) con el token de cada uno de los cinco roles y sin token (401/403 según la matriz de permisos).
 - CP-031: cinco ventas concurrentes sobre 1 500 unidades: se aceptan tres, se rechazan dos y el saldo queda en 0 sin valores negativos.
 - HU-019: bloqueo al quinto intento, rechazo con la contraseña correcta, desbloqueo del administrador y registro en auditoría.
 - ADR-004 (CP-054): el token deja de servir al desactivar al usuario o cambiarle el rol.
@@ -48,7 +48,7 @@ npm run test:e2e --prefix backend
 npm run test:perf --prefix backend
 ```
 
-`backend/tests/perf/carga.perf.js` crea `meviplast_perf` con unos 1 500 registros, levanta la API como proceso aparte y simula cinco usuarios concurrentes, uno por rol, con sus operaciones habituales. Falla si el percentil 95 supera 3 s o si alguna respuesta es un error. No corre en CI: los tiempos de los servidores compartidos de GitHub no son representativos. Resultado en [`../evidence/EV-2026-10-27-rnf.md`](../evidence/EV-2026-10-27-rnf.md); el último recorrido, 63 de 63 flujos (21 por navegador), en [`../evidence/EV-2026-11-25-perfil.md`](../evidence/EV-2026-11-25-perfil.md).
+`backend/tests/perf/carga.perf.js` crea `meviplast_perf` con unos 1 500 registros, levanta la API como proceso aparte y simula cinco usuarios concurrentes, uno por rol, con sus operaciones habituales. Falla si el percentil 95 supera 3 s o si alguna respuesta es un error. No corre en CI: los tiempos de los servidores compartidos de GitHub no son representativos. Resultado en [`../evidence/EV-2026-10-27-rnf.md`](../evidence/EV-2026-10-27-rnf.md) (p95 de 60 a 69 ms) y, la última medición, en [`../evidence/EV-2026-11-27-auditoria.md`](../evidence/EV-2026-11-27-auditoria.md) (p95 de 51 a 56 ms en tres ejecuciones, 0 errores); el último recorrido, 63 de 63 flujos (21 por navegador), en [`../evidence/EV-2026-11-25-perfil.md`](../evidence/EV-2026-11-25-perfil.md).
 
 ## Compatibilidad (RNF-007)
 
@@ -65,7 +65,7 @@ Los navegadores ocupan unos 300 MB y por defecto se guardan en el perfil del usu
 
 ## Cobertura automatizada
 
-164 pruebas unitarias y de rutas con `node:test` (164 aprobadas el 2026-11-25), en 38 archivos. `npm test` y la cobertura cargan antes `tests/entorno-pruebas.js`, que apunta `DB_NAME` a una base que no existe: ninguna prueba unitaria puede leer ni escribir en la base configurada en `.env`.
+171 pruebas unitarias y de rutas con `node:test` (171 aprobadas el 2026-11-27), en 41 archivos. `npm test` y la cobertura cargan antes `tests/entorno-pruebas.js`, que apunta `DB_NAME` a una base que no existe: ninguna prueba unitaria puede leer ni escribir en la base configurada en `.env`.
 
 - `api-docs.test.js` (4): Swagger UI se publica en `/api-docs` con sus archivos locales y el mismo contrato `docs/api/openapi.json`; la API sigue igual (401 sin token, 404 fuera de ruta y nada nuevo dentro de `/api`); `API_DOCS=off` no la publica, y sin el archivo del contrato la aplicación arranca y `/api-docs` responde 404 (CR-024, CP-103).
 - `auditoria.test.js` (7): archivo diario de accesos con campos sensibles ocultos, borrado de los archivos de log más viejos que la retención, `LOG_DIR=off`, filtros de la bitácora en el servidor, páginas de 20 (máximo 100), filtros inválidos (400) y formato del CSV de archivo (CR-016).
@@ -75,6 +75,8 @@ Los navegadores ocupan unos 300 MB y por defecto se guardan en el perfil del usu
 - `auth.middleware.test.js` (6): token válido, usuario desactivado, rol cambiado, usuario eliminado, token vencido y falta de token (DEF-011).
 - `auth.recovery.test.js` (3): correo inválido, token inválido o vencido y consumo del token en una transacción.
 - `auth.smtp.test.js` (1): la recuperación entrega el correo a un servidor SMTP local con el enlace de un solo uso.
+- `auth.brevo.test.js` (4): con `BREVO_API_KEY` la recuperación y el recordatorio salen por la API HTTPS de Brevo sin abrir SMTP; si Brevo rechaza el envío, el enlace se borra; sin remitente responde que falta configurar el correo (DEF-042, CP-118).
+- `auth.correo-no-configurado.test.js` (2): sin `BREVO_API_KEY` ni `SMTP_*`, la recuperación y el recordatorio responden 503 con un mensaje que nombra Brevo y SMTP, no solo SMTP (DEF-043, CP-119).
 - `auth.correo-exacto.test.js` (4): la recuperación y el recordatorio de usuario solo responden al correo exacto (no a uno equivalente por la collation) y envían a la dirección guardada, con TLS (auditoría de seguridad, CP-104).
 - `entorno.test.js` (1): falla si se quita la carga de `tests/entorno-pruebas.js` (las pruebas unitarias no usan la base de `.env`).
 - `conexion.test.js` (5): en local la conexión no usa SSL; los valores pegados con espacios o saltos de línea al final se limpian; en la nube va cifrada, verifica el certificado (de la variable, con saltos de línea como `\n`, o de un archivo) y exige TLS 1.2; la zona horaria se valida antes de usarla en SQL.
@@ -82,6 +84,7 @@ Los navegadores ocupan unos 300 MB y por defecto se guardan en el perfil del usu
 - `er.test.js` (2): el diagrama `docs/data/er.md` tiene todas las tablas y columnas de `schema.sql` y sus 17 claves foráneas con la regla de borrado.
 - `health-cors.routes.test.js` (3): health check con base de datos disponible (200) y caída (503 sin exponer el error), y CORS limitado a los orígenes configurados.
 - `inventario.consulta.test.js` (3): el inventario lista solo las líneas del catálogo con valores enlazados y en orden fijo; el historial de movimientos sale del más reciente al más antiguo, se filtra por producto y trae quién registró cada movimiento y su origen (RF-019, CP-112).
+- `inventario.permisos.test.js` (1): los ingresos, salidas e historial de producto terminado responden 403 al supervisor, al operario y al vendedor y no al administrador ni al almacenista; el supervisor sigue consultando las existencias y registrando el consumo de sus órdenes (DEF-044, CP-120).
 - `inventario.service.test.js` (5): variantes del catálogo, rechazo de líneas ajenas, salida manual con ledger, motivo obligatorio (y detalle si es «Otro») y motivo guardado en el movimiento y la auditoría.
 - `longitudes.test.js` (2): un texto más largo que su columna se rechaza con 400 y la variante respeta el largo de medida, calibre y color.
 - `lineas.test.js` (5): nombre de una línea nueva (limpio, de 3 a 60 caracteres, sin símbolos), lista de la tabla con las seis de base si falta, sin consultar la base para una línea de base, 409 si ya existe sin importar mayúsculas y auditoría, y una línea nueva medida en «ancho x largo» (CR-020).
@@ -116,12 +119,12 @@ npm run test:coverage --prefix backend        # solo unitarias; mínimo 58 % de 
 npm run test:coverage:total --prefix backend  # unitarias + E2E (requiere MySQL); mínimo 75 % de líneas
 ```
 
-Usa la cobertura integrada de Node.js sobre `backend/src` (sin dependencias nuevas). Medición del 2026-11-25, sobre `develop` al PR #123 (164 unitarias y 24 E2E):
+Usa la cobertura integrada de Node.js sobre `backend/src` (sin dependencias nuevas). Medición del 2026-11-27, sobre `develop` al PR #138 (171 unitarias y 24 E2E):
 
 | Alcance | Líneas | Ramas | Funciones |
 | --- | --- | --- | --- |
-| Unitarias | 79,0 % | 82,7 % | 79,0 % |
-| Unitarias + E2E | 91,6 % | 83,7 % | 95,1 % |
+| Unitarias | 80,3 % | 82,0 % | 81,1 % |
+| Unitarias + E2E | 92,4 % | 83,8 % | 95,5 % |
 
 Los controladores se cubren sobre todo con la suite E2E, por eso suben al combinar. Las áreas menos cubiertas son los caminos de error de los controladores. El CI ejecuta los dos comandos y falla si la cobertura de líneas baja del mínimo. Los mínimos están un poco por debajo de la medición para tolerar variaciones pequeñas; súbanlos cuando agreguen pruebas.
 

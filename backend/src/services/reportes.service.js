@@ -306,6 +306,104 @@ async function resumenInventario() {
   };
 }
 
+// Movimientos de producto terminado que suman a las existencias; los demás (venta, salida_manual) restan
+const TIPOS_ENTRADA = ["saldo_inicial", "ingreso_manual", "produccion"];
+const TIPOS_SALIDA = ["venta", "salida_manual"];
+
+function diaLocal(fecha) {
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${String(fecha.getDate()).padStart(2, "0")}`;
+}
+
+// Resumen de un solo día para las tarjetas del Inicio: lo producido, lo que entró y salió del inventario
+// terminado y lo vendido ese día. Sin fecha es el día de hoy, así que cada día empieza desde cero.
+// Las ventas (dinero) solo se incluyen para el administrador (CR-021).
+async function resumenDiario(fecha, { incluirVentas = false } = {}, ahora = new Date()) {
+  const dia = fecha === undefined || fecha === "" ? diaLocal(ahora) : fecha;
+  if (typeof dia !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) {
+    throw filtroInvalido("La fecha debe tener el formato AAAA-MM-DD");
+  }
+  const inicio = new Date(`${dia}T00:00:00Z`);
+  if (Number.isNaN(inicio.getTime()) || inicio.toISOString().slice(0, 10) !== dia) {
+    throw filtroInvalido("La fecha no es una fecha válida");
+  }
+  inicio.setUTCDate(inicio.getUTCDate() + 1);
+  const siguiente = inicio.toISOString().slice(0, 10);
+  const rango = [dia, siguiente];
+
+  const [totalesProduccion] = await pool.query(
+    `SELECT COUNT(*) AS registros, COUNT(DISTINCT mi.produccion_id) AS ordenes, COALESCE(SUM(mi.cantidad), 0) AS unidades
+     FROM movimientos_inventario mi
+     WHERE mi.tipo = 'produccion' AND mi.fecha >= ? AND mi.fecha < ?`,
+    rango,
+  );
+  const [porVariante] = await pool.query(
+    `SELECT COALESCE(i.familia, i.producto) AS linea, i.medida, i.calibre, i.color, SUM(mi.cantidad) AS unidades
+     FROM movimientos_inventario mi
+     JOIN inventario i ON i.id = mi.inventario_id
+     WHERE mi.tipo = 'produccion' AND mi.fecha >= ? AND mi.fecha < ?
+     GROUP BY i.id, i.familia, i.producto, i.medida, i.calibre, i.color
+     ORDER BY unidades DESC`,
+    rango,
+  );
+  const [movimientos] = await pool.query(
+    `SELECT mi.tipo, COALESCE(SUM(mi.cantidad), 0) AS unidades
+     FROM movimientos_inventario mi
+     WHERE mi.fecha >= ? AND mi.fecha < ?
+     GROUP BY mi.tipo`,
+    rango,
+  );
+  // Existencias al cierre del día: las de ahora menos lo que entró (y más lo que salió) después de ese día
+  const [cierre] = await pool.query(
+    `SELECT (SELECT COALESCE(SUM(cantidad), 0) FROM inventario)
+            - COALESCE(SUM(CASE WHEN mi.tipo IN (?) THEN mi.cantidad ELSE -mi.cantidad END), 0) AS existencias
+     FROM movimientos_inventario mi
+     WHERE mi.fecha >= ?`,
+    [TIPOS_ENTRADA, siguiente],
+  );
+
+  const porTipo = Object.fromEntries([...TIPOS_ENTRADA, ...TIPOS_SALIDA].map((tipo) => [tipo, 0]));
+  for (const fila of movimientos) porTipo[fila.tipo] = Number(fila.unidades) || 0;
+  const sumar = (tipos) => tipos.reduce((total, tipo) => total + porTipo[tipo], 0);
+
+  let ventas = null;
+  if (incluirVentas) {
+    const [totalesVentas] = await pool.query(
+      `SELECT COUNT(*) AS numero_ventas, COALESCE(SUM(v.total), 0) AS total_vendido
+       FROM ventas v WHERE v.fecha >= ? AND v.fecha < ?`,
+      rango,
+    );
+    const [unidadesVendidas] = await pool.query(
+      `SELECT COALESCE(SUM(d.cantidad), 0) AS unidades
+       FROM ventas_detalle d JOIN ventas v ON v.id = d.venta_id
+       WHERE v.fecha >= ? AND v.fecha < ?`,
+      rango,
+    );
+    ventas = {
+      numero_ventas: Number(totalesVentas[0].numero_ventas) || 0,
+      total_vendido: Number(totalesVentas[0].total_vendido) || 0,
+      unidades: Number(unidadesVendidas[0].unidades) || 0,
+    };
+  }
+
+  return {
+    fecha: dia,
+    esHoy: dia === diaLocal(ahora),
+    produccion: {
+      unidades: Number(totalesProduccion[0].unidades) || 0,
+      registros: Number(totalesProduccion[0].registros) || 0,
+      ordenes: Number(totalesProduccion[0].ordenes) || 0,
+      porVariante: porVariante.map((fila) => ({ ...fila, unidades: Number(fila.unidades) || 0 })),
+    },
+    inventario: {
+      entradas: sumar(TIPOS_ENTRADA),
+      salidas: sumar(TIPOS_SALIDA),
+      porTipo,
+      existencias_cierre: Number(cierre[0].existencias) || 0,
+    },
+    ventas,
+  };
+}
+
 function filtroInvalido(mensaje) {
   const error = new Error(mensaje);
   error.statusCode = 400;
@@ -401,5 +499,6 @@ module.exports = {
   calcularCumplimiento,
   rendimientoOperarios,
   resumenInventario,
+  resumenDiario,
   bitacoraAuditoria,
 };

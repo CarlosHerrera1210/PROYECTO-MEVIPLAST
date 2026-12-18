@@ -1536,6 +1536,82 @@ tbody tr.clickable-row:hover {
   background: #b3202d;
 }
 
+/* Inicio: día de las tarjetas (hoy por defecto; se puede buscar otro día) */
+.day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-bottom: 16px;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--white);
+}
+.day-picker-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.day-picker-title strong {
+  color: var(--navy);
+  font-size: 1.05rem;
+}
+.day-picker-title span {
+  color: var(--steel);
+  font-size: 0.82rem;
+}
+.day-picker-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.day-picker-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--steel);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.day-picker-field input {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+.day-picker .text-action:disabled {
+  border-color: var(--line);
+  color: var(--steel);
+  cursor: not-allowed;
+}
+.day-picker-status {
+  flex-basis: 100%;
+  color: var(--steel);
+  font-size: 0.82rem;
+}
+.day-picker-status.error {
+  color: var(--red);
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .day-picker-controls {
+    width: 100%;
+  }
+  .day-picker-field {
+    flex: 1 1 100%;
+    order: -1;
+  }
+  .day-picker-field input {
+    flex: 1;
+  }
+}
+
 /* Inicio: avance de órdenes */
 .order-progress-list {
   margin: 0;

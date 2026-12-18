@@ -1,3 +1,5 @@
+import { todayLocal } from "./formato.js";
+
 export async function api(url, token, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -62,14 +64,18 @@ export async function loadView(view, role, token) {
     // falla, el Inicio se muestra igual, sin ese aviso
     // El administrador gestiona la orden desde el Inicio (editar o asignar): materiales y operarios, como en Producción
     const isAdmin = role.apiRole === "admin";
-    const [inventory, sales, lowStock, materials, operators] = await Promise.all([
+    // Tarjetas por día: lo producido, el movimiento del inventario y las ventas de hoy (cada día empieza en cero).
+    // Si la consulta falla, las tarjetas lo avisan y el resto del Inicio se muestra igual
+    const [inventory, daily, lowStock, materials, operators] = await Promise.all([
       api("/api/inventario", token),
-      isAdmin ? api("/api/reportes/ventas", token) : null,
+      ["admin", "supervisor"].includes(role.apiRole)
+        ? api(`/api/reportes/diario?fecha=${todayLocal()}`, token).catch(() => null)
+        : null,
       ["admin", "supervisor", "almacenista"].includes(role.apiRole) ? api("/api/materia-prima/bajo-stock", token).catch(() => []) : [],
       isAdmin ? api("/api/materia-prima", token).catch(() => []) : [],
       isAdmin ? api("/api/produccion/operarios", token).catch(() => []) : [],
     ]);
-    return { orders, inventory, sales, lowStock, materials, operators };
+    return { orders, inventory, daily, lowStock, materials, operators };
   }
   if (view === "usuarios") return api("/api/usuarios", token);
   // CR-028: «Mi perfil» de cualquier rol
