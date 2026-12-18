@@ -796,7 +796,7 @@ function renderView({
   changePassword,
 }) {
   if (view === "reporte-detalle") return <ReportDetail data={data} onExportExcel={downloadReportExcel} onOpenPdf={openReportPdf} onReceipt={openReceipt} />;
-  if (view === "inicio") return <Home data={data} role={role} navigate={navigate} lines={lines} onEditOrder={updateOrder} onAssignOrder={assignOrder} onChangeStatus={updateOrderStatus} />;
+  if (view === "inicio") return <Home data={data} role={role} token={token} navigate={navigate} lines={lines} onEditOrder={updateOrder} onAssignOrder={assignOrder} onChangeStatus={updateOrderStatus} />;
   if (view === "usuarios") return <Users data={data} username={username} onSubmit={submitForm} saving={saving} onToggle={toggleUser} onUnlock={unlockUser} onUpdateEmail={updateUserEmail} onDelete={requestDelete} role={role} />;
   if (view === "materia") return <Materials data={data} role={role} onSubmit={submitForm} saving={saving} onCreateMaterial={createMaterial} />;
   if (view === "inventario") return <Inventory data={data} lines={lines} onSubmit={submitForm} saving={saving} />;

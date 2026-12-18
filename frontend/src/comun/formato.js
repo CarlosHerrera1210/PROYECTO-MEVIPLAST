@@ -92,6 +92,18 @@ export function packagesLabel(sale) {
   return `${number(count)} ${count === 1 ? "paquete" : "paquetes"} de ${number(sale.unidades_paquete)}`;
 }
 
+// Fecha de hoy en la hora del equipo, «AAAA-MM-DD»
+export function todayLocal(now = new Date()) {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+// «2026-12-01» con -1 → «2026-11-30»
+export function shiftDay(isoDate, days) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 // «2026-10-31» → «31/10» (o «31/10/2026» con el año)
 export function shortDate(isoDate, withYear = false) {
   const [year, month, day] = String(isoDate).split("-");

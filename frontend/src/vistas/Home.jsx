@@ -1,17 +1,73 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { api } from "../comun/api.js";
 import { Panel, PriorityBadge, ProgressBar, StatusBadge, orderVariant } from "../comun/componentes.jsx";
-import { money, number, safeProductName, sanitizeText } from "../comun/formato.js";
+import { money, number, safeProductName, sanitizeText, shiftDay, shortDate, todayLocal } from "../comun/formato.js";
 import { Icono } from "../comun/iconos.jsx";
 import { StackedBarList, groupByLine } from "../comun/BarrasApiladas.jsx";
 import { CancelOrderDialog, OrderDetail } from "./AdminOrders.jsx";
 
 // Rediseño del Inicio: franja de bienvenida con lo urgente, tarjetas con ícono y color,
 // avance de las órdenes en barras, «Requiere atención» y producción por línea.
-export function Home({ data, role, navigate, lines = [], onEditOrder, onAssignOrder, onChangeStatus }) {
+export function Home({ data, role, token, navigate, lines = [], onEditOrder, onAssignOrder, onChangeStatus }) {
   // Clic en una orden de «Avance de órdenes»: su detalle en una ventana, como en Producción.
   // El administrador la gestiona ahí mismo (editar, asignar, cancelar); los demás roles solo la consultan.
   const [selectedId, setSelectedId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
+  // Tarjetas por día (administrador y supervisor): producción, inventario terminado y ventas de un solo día.
+  // Muestran hoy y empiezan desde cero cada día; con el selector se consulta cualquier día anterior.
+  const showsDaily = role !== "operario";
+  const [today, setToday] = useState(todayLocal);
+  const todayRef = useRef(today);
+  const [day, setDay] = useState(() => data.daily?.fecha || today);
+  const [daily, setDaily] = useState(data.daily || null);
+  const [dayLoading, setDayLoading] = useState(false);
+  const [dayError, setDayError] = useState("");
+  const usedInitial = useRef(null);
+  useEffect(() => {
+    if (!showsDaily) return undefined;
+    // Lo cargado con el Inicio (hoy, también al recargar tras un cambio) se usa una vez sin volver a pedirlo;
+    // al regresar a hoy desde otro día se pide de nuevo, para ver lo registrado mientras tanto
+    if (data.daily && data.daily.fecha === day && usedInitial.current !== data.daily) {
+      usedInitial.current = data.daily;
+      setDaily(data.daily);
+      setDayError("");
+      setDayLoading(false);
+      return undefined;
+    }
+    let current = true;
+    setDayLoading(true);
+    setDayError("");
+    api(`/api/reportes/diario?fecha=${encodeURIComponent(day)}`, token)
+      .then((result) => { if (current && result) setDaily(result); })
+      .catch((cause) => { if (current) setDayError(cause.message || "No se pudo cargar el resumen del día."); })
+      .finally(() => { if (current) setDayLoading(false); });
+    return () => { current = false; };
+  }, [data.daily, day, showsDaily, token]);
+  // Pasada la medianoche, si se estaba viendo «hoy», las tarjetas pasan al día nuevo y empiezan en cero
+  useEffect(() => {
+    if (!showsDaily) return undefined;
+    const timer = setInterval(() => {
+      const now = todayLocal();
+      const previous = todayRef.current;
+      if (now === previous) return;
+      todayRef.current = now;
+      setToday(now);
+      setDay((current) => (current === previous ? now : current));
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [showsDaily]);
+  const isToday = day === today;
+  const dayText = isToday ? "hoy" : `el ${shortDate(day, true)}`;
+  const shownDaily = daily && daily.fecha === day ? daily : null;
+  const dailyLines = shownDaily
+    ? groupByLine(
+        shownDaily.produccion.porVariante.filter((row) => safeProductName(row.linea)),
+        (row) => safeProductName(row.linea) + orderVariant(row),
+        (row) => row.unidades,
+      )
+    : [];
+  const dailyPending = dayError || (dayLoading ? "Cargando…" : "No se pudo cargar el resumen del día.");
+  const plural = (count, one, many) => `${number(count)} ${count === 1 ? one : many}`;
   const selected = data.orders.find((order) => order.id === selectedId);
   const active = data.orders.filter((order) => ["pendiente", "en_proceso"].includes(order.estado));
   const produced = data.orders.reduce((sum, order) => sum + Number(order.cantidad_producida || 0), 0);
@@ -22,8 +78,6 @@ export function Home({ data, role, navigate, lines = [], onEditOrder, onAssignOr
     (order) => order.cantidad_producida,
   );
   const producedByLine = lineItems.map((item) => [item.etiqueta, item.valor]);
-  const salesCount = Number(data.sales?.resumen?.numero_ventas || 0);
-  const salesTotal = Number(data.sales?.resumen?.total_vendido || 0);
   const pending = active.filter((order) => order.estado === "pendiente").length;
   const inProgress = active.length - pending;
   const activeDetail = `${pending} ${pending === 1 ? "pendiente" : "pendientes"} · ${inProgress} en proceso`;
@@ -40,12 +94,24 @@ export function Home({ data, role, navigate, lines = [], onEditOrder, onAssignOr
       ]
     : [
         { label: "Órdenes activas", value: active.length, icon: "ordenes", tone: "azul", detail: activeDetail, split: [pending, inProgress] },
-        { label: "Unidades producidas", value: number(produced), icon: "produccion", tone: "verde", detail: topLine ? `En ${producedByLine.length} ${producedByLine.length === 1 ? "línea" : "líneas"}; lidera ${topLine[0]}` : "Todavía no hay producción registrada" },
-        { label: "Inventario terminado", value: number(data.inventory.reduce((sum, item) => sum + Number(item.cantidad), 0)), icon: "inventario", tone: "morado",
-          detail: `Unidades en ${data.inventory.filter((item) => Number(item.cantidad) > 0).length} variantes con existencias` },
+        // Producción del día: los avances registrados ese día
+        { label: "Unidades producidas", value: shownDaily ? number(shownDaily.produccion.unidades) : "—", icon: "produccion", tone: "verde",
+          detail: !shownDaily
+            ? dailyPending
+            : shownDaily.produccion.unidades
+              ? `${plural(shownDaily.produccion.registros, "registro", "registros")} ${dayText} en ${plural(shownDaily.produccion.ordenes, "orden", "órdenes")}; lidera ${dailyLines[0]?.etiqueta || "—"}`
+              : `Sin producción registrada ${dayText}` },
+        // Inventario terminado del día: lo que entró (producción e ingresos), lo que salió y lo que quedó
+        { label: "Inventario terminado", value: shownDaily ? number(shownDaily.inventario.entradas) : "—", icon: "inventario", tone: "morado",
+          detail: shownDaily
+            ? `Unidades que entraron ${dayText} · salieron ${number(shownDaily.inventario.salidas)} · ${isToday ? "quedan" : "quedaron"} ${number(shownDaily.inventario.existencias_cierre)}`
+            : dailyPending },
         // CR-021: el supervisor no ve ventas; en su lugar, las órdenes finalizadas
-        data.sales
-          ? { label: "Ventas", value: money(salesTotal), icon: "ventas", tone: "rojo", detail: `${number(salesCount)} ${salesCount === 1 ? "venta registrada" : "ventas registradas"}${salesCount ? ` · promedio ${money(salesTotal / salesCount)}` : ""}` }
+        role === "admin"
+          ? { label: "Ventas", value: shownDaily?.ventas ? money(shownDaily.ventas.total_vendido) : "—", icon: "ventas", tone: "rojo",
+              detail: shownDaily?.ventas
+                ? `${plural(shownDaily.ventas.numero_ventas, "venta", "ventas")} ${dayText} · ${plural(shownDaily.ventas.unidades, "unidad", "unidades")}`
+                : dailyPending }
           : { label: "Completadas", value: completed, icon: "ok", tone: "rojo", detail: "Órdenes finalizadas" },
       ];
   // Accesos rápidos según el rol: solo llevan a vistas que ese rol ya tiene
@@ -70,6 +136,33 @@ export function Home({ data, role, navigate, lines = [], onEditOrder, onAssignOr
           ))}
         </div>
       </section>
+      {showsDaily && (
+        <section className="day-picker" aria-label="Día de las tarjetas">
+          <div className="day-picker-title">
+            <strong>{isToday ? "Hoy" : shortDate(day, true)}</strong>
+            <span>{isToday ? "Las tarjetas empiezan desde cero cada día." : "Producción, inventario y ventas de ese día."}</span>
+          </div>
+          <div className="day-picker-controls">
+            <button className="text-action" type="button" onClick={() => setDay(shiftDay(day, -1))}>‹ Día anterior</button>
+            <label className="day-picker-field">
+              <span>Buscar día</span>
+              <input
+                type="date"
+                value={day}
+                max={today}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value) setDay(value > today ? today : value);
+                }}
+              />
+            </label>
+            <button className="text-action" type="button" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))}>Día siguiente ›</button>
+            <button className="text-action" type="button" disabled={isToday} onClick={() => setDay(today)}>Hoy</button>
+          </div>
+          {dayLoading && <span className="day-picker-status" role="status">Cargando…</span>}
+          {dayError && <span className="day-picker-status error" role="alert">{dayError}</span>}
+        </section>
+      )}
       <section className="stats-grid">
         {stats.map((stat) => (
           <article className={`stat-card tono-${stat.tone}`} key={stat.label}>
@@ -140,7 +233,15 @@ export function Home({ data, role, navigate, lines = [], onEditOrder, onAssignOr
           </ul>
         </Panel>
       </div>
-      {producedByLine.length > 0 && (
+      {showsDaily ? (
+        shownDaily && (
+          <Panel title={`Producción por línea ${dayText}`} className="home-lines">
+            {dailyLines.length > 0
+              ? <StackedBarList label={`Unidades producidas por línea ${dayText}`} format={number} unit="Unidades" items={dailyLines} />
+              : <p className="empty">Sin producción registrada {dayText}.</p>}
+          </Panel>
+        )
+      ) : producedByLine.length > 0 && (
         <Panel title="Producción por línea" className="home-lines">
           <StackedBarList label="Unidades producidas por línea" format={number} unit="Unidades" items={lineItems} />
         </Panel>
